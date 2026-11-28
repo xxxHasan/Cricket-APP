@@ -226,7 +226,7 @@ function card(i,m){
 }
 function tabs(key,list,cur,fn){
  const ci=list.findIndex(x=>x[0]===cur);TI[key]=ci;
- return `<nav class="tabs" data-ci="${ci}" style="--n:${list.length}"><i class="ind" style="--i:${pi}"></i>${list.map(([k,l])=>`<button class="${k===cur?'on':''}" onclick="${fn}('${k}')">${esc(l)}</button>`).join('')}</nav>`;
+ return `<nav class="tabs" data-ci="${ci}" style="--n:${list.length}"><i class="ind" style="--i:${ci}"></i>${list.map(([k,l])=>`<button class="${k===cur?'on':''}" onclick="${fn}('${k}')">${esc(l)}</button>`).join('')}</nav>`;
 }
 function vHome(){
  let h='<div class="pane"><div class="mark num">Cricket<br>Scorer</div>';

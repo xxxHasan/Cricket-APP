@@ -1,4 +1,4 @@
-const C='cricket-v1';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png']).catch(()=>{})))});
-self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).then(r=>{const k=r.clone();caches.open(C).then(c=>c.put(e.request,k)).catch(()=>{});return r}).catch(()=>caches.match(e.request)))});
+const C='cricket-v2';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'])))});
+self.addEventListener('activate',e=>e.waitUntil((async()=>{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('cricket-')&&k!==C).map(k=>caches.delete(k)));await clients.claim()})()));
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;const isDoc=e.request.mode==='navigate';e.respondWith((async()=>{try{const r=await fetch(e.request);if(r.ok&&!isDoc){const c=await caches.open(C);c.put(e.request,r.clone()).catch(()=>{})}return r}catch(err){return (await caches.match(e.request))||(isDoc?await caches.match('index.html'):undefined)}})())});
