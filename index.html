@@ -29,7 +29,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 .ghost{padding:14px 10px;color:var(--mute);font-weight:600}.ttl{font-weight:600}
 .tabs{position:sticky;top:calc(env(safe-area-inset-top,0px) + 52px);z-index:14;background:var(--bg);display:grid;grid-template-columns:repeat(var(--n),1fr);margin:0 -16px;padding:0 16px;border-bottom:1px solid var(--line)}
 .tabs button{height:46px;font-weight:600;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px;transition:color .2s}.tabs button.on{color:var(--ink)}
-.ind{position:absolute;left:16px;bottom:-1px;height:3px;width:calc((100% - 32px)/var(--n));background:var(--ink);transform:translateX(calc(var(--i)*100%));transition:transform .3s cubic-bezier(.3,.8,.2,1)}
+.ind{position:absolute;left:calc(16px + var(--i) * ((100% - 32px)/var(--n)));bottom:-1px;height:3px;width:calc((100% - 32px)/var(--n));background:var(--ink);transform:none;transition:left .3s cubic-bezier(.3,.8,.2,1)}
 .sb{background:var(--ink);color:var(--bg);padding:16px 18px 0;margin:14px 0 4px}
 .sbn{font-weight:600;opacity:.75}
 .sbs{font-size:104px;line-height:.95;font-weight:800;margin:4px 0 6px;animation:bump .3s ease}
@@ -92,7 +92,9 @@ td small{display:block;color:var(--mute)}td b{font:700 20px var(--fn)}
 .tl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
 .tile{height:52px;background:var(--s);font:700 24px var(--fn)}.tile:active{background:var(--s2)}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;font-weight:600;z-index:40;display:none;max-width:90%}
-.pane.go{animation:in .28s ease-out}
+.pane.go{animation:in .28s ease-out}#app{padding-bottom:calc(240px + env(safe-area-inset-bottom,0px))}.tabs .ind{will-change:transform}.tabs button{min-width:0}.sheet .sg{gap:5px}.sheet .sg button{font-size:14px;padding:10px 8px}
+@media(max-width:360px){.tabs button{font-size:13px}.sbs{font-size:82px}.k{height:48px}.kp{padding-left:8px;padding-right:8px}}
+
 @keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -111,7 +113,7 @@ const fo=(l,b)=>Math.floor(l/b)+'.'+(l%b);
 const cur=()=>M.inns[M.cur];
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
 function load(){try{M=JSON.parse(localStorage.getItem('cs_m')||'null')}catch(e){M=null}try{H=JSON.parse(localStorage.getItem('cs_h')||'[]')}catch(e){H=[]}}
-function persist(){try{localStorage.setItem('cs_m',JSON.stringify(M));localStorage.setItem('cs_h',JSON.stringify(H))}catch(e){}}
+function persist(){try{localStorage.setItem('cs_m',JSON.stringify(M));localStorage.setItem('cs_h',JSON.stringify(H))}catch(e){toast('Storage full or unavailable; data may not persist')}}
 function snap(){U.push(JSON.stringify(M));if(U.length>40)U.shift()}
 function go(v){V=v;AN=true;SH=null;render()}
 function setT(k){T=k;AN=true;render()}
@@ -121,7 +123,7 @@ function st(k,d,a,b){SU[k]=Math.min(b,Math.max(a,SU[k]+d));render()}
 function undo(){if(!U.length)return toast('Nothing to undo');M=JSON.parse(U.pop());SH=null;V=cur().closed?'break':'score';AN=true;persist();render()}
 function newInn(bi){return{bat:M.teams[bi],bowl:M.teams[1-bi],bi,runs:0,wk:0,legal:0,ex:{wd:0,nb:0,b:0,lb:0},bt:[],bw:[],balls:[],fow:[],st:-1,ns:-1,bo:-1,lastBo:-1,need:[{t:'open'}],closed:false}}
 function startMatch(){
- const t1=SU.t1.trim()||'Team 1',t2=SU.t2.trim()||'Team 2';
+ const t1=SU.t1.trim()||'Team 1',t2=SU.t2.trim()||'Team 2';if(t1.toLowerCase()===t2.toLowerCase())return toast('Please use different team names');
  M={id:Date.now(),date:new Date().toISOString(),teams:[t1,t2],overs:SU.o,wmax:SU.w,bpo:SU.b,inns:[],cur:0,first:SU.f};
  M.inns.push(newInn(SU.f));U=[];T='score';persist();go('score');
 }
@@ -136,7 +138,7 @@ function submitNeed(){
  i.need.shift();persist();render();
 }
 function ball(kind,n,wk){
- const i=cur();if(i.closed||i.need.length)return;
+ const i=cur();if(i.closed||i.need.length)return;if(!i.bt[i.st]||!i.bw[i.bo])return toast('Select players before scoring');if(wk&&((kind==='wd'&&wk.type!=='run out')||(kind==='nb'&&wk.type!=='run out')))return toast('Only a run-out is recorded on this extra ball type');
  snap();n=Math.max(0,n|0);
  const b=i.bt[i.st],bw=i.bw[i.bo],o=Math.floor(i.legal/M.bpo);
  let tot=0,legal=true,t;
@@ -186,26 +188,25 @@ function endInn(){ask('End this innings now?',()=>{snap();const i=cur();i.closed
 function delM(id){ask('Delete this saved match?',()=>{H=H.filter(x=>x.id!==id);persist();render()})}
 
 function awards(m){
- const P={},g=(t,n)=>{const k=t+'|'+n.toLowerCase();return P[k]=P[k]||{n,t,r:0,b:0,f:0,s:0,o:0,bi:0,l:0,rc:0,w:0}};
- m.inns.forEach(i=>{i.bt.forEach(p=>{const x=g(i.bat,p.n);x.r+=p.r;x.b+=p.b;x.f+=p.f;x.s+=p.s;x.bi++;if(p.out)x.o++});i.bw.forEach(p=>{const x=g(i.bowl,p.n);x.l+=p.l;x.rc+=p.r;x.w+=p.w})});
- const L=Object.values(P),bat=L.filter(x=>x.b>0),bow=L.filter(x=>x.l>0);
- const eco=x=>x.rc*m.bpo/x.l,sr=x=>x.r*100/x.b,ov=x=>fo(x.l,m.bpo);
- const pts=x=>x.r+x.f+2*x.s+(x.r>=100?20:x.r>=50?10:0)+25*x.w+(x.w>=3?10:0)+(x.l>=m.bpo?Math.max(0,6-eco(x))*(x.l/m.bpo)*3:0);
- const top=(a,f,lo)=>a.length?a.reduce((p,c)=>(lo?f(c)<f(p):f(c)>f(p))?c:p):null;
- const A=[],add=(c,title,x,d)=>{if(x)A.push({c,title,n:x.n,t:x.t,d:d(x)})};
- add('gold','Player of the match',top(L,pts),x=>x.r+' runs, '+x.w+' wicket'+(x.w===1?'':'s'));
- m.inns.forEach((i,k)=>add('blue','Striker of innings '+(k+1),top(i.bt.filter(p=>p.b>0).map(p=>({...p,t:i.bat})),p=>p.r*1000-p.b),x=>x.r+' off '+x.b));
- add('blue','Striker of the match',top(bat,x=>x.r*1000-x.b),x=>x.r+' runs off '+x.b);
- add('green','Innings builder',top(bat.filter(x=>x.r>=10),x=>x.b)||top(bat,x=>x.b),x=>x.r+' off '+x.b+' balls');
- const sl=bat.filter(x=>x.b>=8);add('slate','Slowest batter',top(sl.length?sl:bat.filter(x=>x.b>=4),sr,1),x=>'SR '+sr(x).toFixed(0)+' ('+x.r+' off '+x.b+')');
- add('sky','Best batting average',top(bat,x=>x.r/Math.max(x.o,1)),x=>(x.r/Math.max(x.o,1)).toFixed(1)+(x.o?'':' not out'));
+ const P={},g=(t,n)=>{const k=t+'|'+n.trim().toLowerCase();return P[k]=P[k]||{n:n.trim(),t,r:0,b:0,f:0,s:0,o:0,bi:0,l:0,rc:0,w:0}};
+ (m.inns||[]).forEach(i=>{(i.bt||[]).forEach(p=>{if(!p.n)return;const x=g(i.bat,p.n);x.r+=p.r||0;x.b+=p.b||0;x.f+=p.f||0;x.s+=p.s||0;x.bi++;if(p.out)x.o++});(i.bw||[]).forEach(p=>{if(!p.n)return;const x=g(i.bowl,p.n);x.l+=p.l||0;x.rc+=p.r||0;x.w+=p.w||0})});
+ const L=Object.values(P),bat=L.filter(x=>x.b>0),bow=L.filter(x=>x.l>0),A=[];
+ const eco=x=>x.l?x.rc*m.bpo/x.l:Infinity,sr=x=>x.b?x.r*100/x.b:0,ov=x=>fo(x.l,m.bpo);
+ // Shared awards for ties; deterministic ordering for presentation, not tie-breaking.
+ const top=(a,f,low=false)=>{if(!a.length)return[];const vals=a.map(f).filter(Number.isFinite);if(!vals.length)return[];const best=low?Math.min(...vals):Math.max(...vals);return a.filter(x=>Number.isFinite(f(x))&&Math.abs(f(x)-best)<1e-9)};
+ const add=(c,title,a,d)=>a.forEach(x=>A.push({c,title,n:x.n,d:d(x),criteria:''}));
+ const impact=x=>x.r+x.w*25+x.f*2+x.s*3+(x.r>=50?10:0)+(x.r>=100?20:0)+(x.w>=3?10:0);
+ add('gold','Player of the match',top(L.filter(x=>x.b>0||x.w>0),impact),x=>x.r+' runs, '+x.w+' wickets');
+ (m.inns||[]).forEach((i,k)=>add('blue','Top scorer — innings '+(k+1),top(i.bt.filter(p=>p.b>0),p=>p.r),x=>x.r+' runs off '+x.b+' balls'));
+ add('blue','Top scorer — match',top(bat,x=>x.r),x=>x.r+' runs off '+x.b+' balls');
+ add('green','Best batting average',top(bat.filter(x=>x.o>0),x=>x.r/x.o),x=>(x.r/x.o).toFixed(2)+' ('+x.o+' dismissals)');
  add('purple','Most sixes',top(bat.filter(x=>x.s>0),x=>x.s),x=>x.s+' sixes');
  add('blue','Most fours',top(bat.filter(x=>x.f>0),x=>x.f),x=>x.f+' fours');
- add('purple','Best strike rate',top(bat.filter(x=>x.b>=6),sr),x=>'SR '+sr(x).toFixed(0)+' ('+x.r+' off '+x.b+')');
- add('red','Most expensive bowler',top(bow,x=>x.rc),x=>x.rc+' runs in '+ov(x)+' ov');
- add('green','Best bowler',top(bow,x=>x.w*1000-x.rc),x=>x.w+'/'+x.rc+' in '+ov(x)+' ov');
- const e=bow.filter(x=>x.l>=m.bpo);add('teal','Best economy',top(e.length?e:bow,eco,1),x=>eco(x).toFixed(1)+' per over ('+ov(x)+' ov)');
- add('rose','All-round performance',top(L.filter(x=>x.b>0&&x.l>0),pts),x=>x.r+' runs & '+x.w+' wkts');
+ add('purple','Best strike rate',top(bat.filter(x=>x.b>=10),sr),x=>'SR '+sr(x).toFixed(1)+' ('+x.r+' off '+x.b+') — minimum 10 balls');
+ add('red','Most expensive bowler',top(bow,x=>x.rc),x=>x.rc+' runs conceded');
+ add('green','Most wickets',top(bow.filter(x=>x.w>0),x=>x.w),x=>x.w+' wickets');
+ add('teal','Best economy',top(bow.filter(x=>x.l>=m.bpo),eco,true),x=>eco(x).toFixed(2)+' runs/over — minimum 1 over');
+ add('rose','All-rounder',top(L.filter(x=>x.b>0&&x.w>0),impact),x=>x.r+' runs & '+x.w+' wickets');
  return A;
 }
 function awardsHTML(m,live){
@@ -224,7 +225,7 @@ function card(i,m){
  return h+'</section>';
 }
 function tabs(key,list,cur,fn){
- const ci=list.findIndex(x=>x[0]===cur),pi=TI[key]===undefined?ci:TI[key];TI[key]=ci;
+ const ci=list.findIndex(x=>x[0]===cur);TI[key]=ci;
  return `<nav class="tabs" data-ci="${ci}" style="--n:${list.length}"><i class="ind" style="--i:${pi}"></i>${list.map(([k,l])=>`<button class="${k===cur?'on':''}" onclick="${fn}('${k}')">${esc(l)}</button>`).join('')}</nav>`;
 }
 function vHome(){
@@ -310,32 +311,26 @@ function render(){
 async function pdfOf(id){
  const m=H.find(x=>x.id===id);if(!m)return;
  if(!window.jspdf)return toast('PDF tool did not load. Check your internet.');
- const d=new window.jspdf.jsPDF({unit:'pt',format:'a4'});let y=44;const L=40;
- const need=h=>{if(y+h>800){d.addPage();y=44}};
- const tx=(t,x,sz,b)=>{d.setFont('helvetica',b?'bold':'normal');d.setFontSize(sz);d.text(String(t),x,y)};
- const ln=(t,sz=10,b=false,gap=4)=>{d.setFont('helvetica',b?'bold':'normal');d.setFontSize(sz);d.splitTextToSize(String(t),515).forEach(p=>{need(sz+gap);tx(p,L,sz,b);y+=sz+gap})};
- const row=(c,xs,b)=>{need(15);c.forEach((v,k)=>tx(v,xs[k],9,b));y+=14};
- ln(m.teams[0]+' vs '+m.teams[1],18,true,8);
- ln(new Date(m.date).toLocaleString()+' | '+m.overs+' overs, '+m.wmax+' wickets, '+m.bpo+' balls per over',10);
- ln(m.result,13,true,10);awards(m).forEach((a,k)=>{if(!k){y+=4;ln('Match awards',12,true,6)}ln(a.title+': '+a.n+' - '+a.d,10)});
+ const d=new window.jspdf.jsPDF({unit:'pt',format:'a4'}),L=40,R=555,WIDTH=515;let y=44,page=1;
+ const header=()=>{d.setFillColor(15,15,15);d.rect(0,0,595,34,'F');d.setTextColor(255,255,255);d.setFont('helvetica','bold');d.setFontSize(11);d.text('CRICKET SCORER',L,22);d.setTextColor(20,20,20)};
+ header();
+ const fresh=()=>{d.addPage();page++;header();y=48};
+ const need=h=>{if(y+h>780)fresh()};
+ const line=(txt,size=10,bold=false,gap=5)=>{d.setFont('helvetica',bold?'bold':'normal');d.setFontSize(size);const lines=d.splitTextToSize(String(txt),WIDTH);lines.forEach(v=>{need(size+gap);d.text(v,L,y);y+=size+gap})};
+ const section=t=>{need(24);y+=5;line(t,13,true,7)};
+ const tableRow=(cells,widths,heads=false)=>{d.setFont('helvetica',heads?'bold':'normal');d.setFontSize(heads?8.5:8);const vals=cells.map((c,k)=>d.splitTextToSize(String(c??''),widths[k]-6));const height=Math.max(13,...vals.map(a=>a.length*9+4));need(height);if(heads){d.setFillColor(238,238,238);d.rect(L,y-9,WIDTH,height,'F')}d.setTextColor(heads?90:25,heads?90:25,heads?90:25);vals.forEach((v,k)=>d.text(v,widths.slice(0,k).reduce((a,b)=>a+b,L)+3,y,{maxWidth:widths[k]-6}));d.setTextColor(20,20,20);y+=height;};
+ line(m.teams[0]+' vs '+m.teams[1],20,true,8);line(new Date(m.date).toLocaleString()+' | '+m.overs+' overs | '+m.wmax+' wickets | '+m.bpo+' balls/over',9,false,6);line(m.result,14,true,8);
+ section('MATCH AWARDS');awards(m).forEach(a=>line(a.title+': '+a.n+' — '+a.d,9,false,3));
  m.inns.forEach(i=>{
-  y+=10;ln(i.bat+' innings: '+i.runs+'/'+i.wk+' ('+fo(i.legal,m.bpo)+' overs)',13,true,8);
-  const xs=[L,200,400,430,460,490,520];
-  row(['Batter','How out','R','B','4s','6s','SR'],xs,true);
-  i.bt.forEach(p=>row([p.n,p.out?p.how:'not out',p.r,p.b,p.f,p.s,p.b?Math.round(p.r*100/p.b):0],xs));
-  const e=i.ex;y+=4;ln('Extras '+(e.wd+e.nb+e.b+e.lb)+' (wd '+e.wd+', nb '+e.nb+', b '+e.b+', lb '+e.lb+')   Total '+i.runs+'/'+i.wk,10,true,8);
-  const xb=[L,300,360,420,480];
-  row(['Bowler','O','R','W','Eco'],xb,true);
-  i.bw.forEach(p=>row([p.n,fo(p.l,m.bpo),p.r,p.w,p.l?(p.r*m.bpo/p.l).toFixed(1):'0.0'],xb));
-  if(i.fow.length){y+=4;ln('Fall of wickets: '+i.fow.join(', '),9)}
-  y+=6;ln('Over by over',11,true,6);
-  const by={};i.balls.forEach(b=>{(by[b.o]=by[b.o]||[]).push(b)});
-  Object.keys(by).forEach(o=>{const a=by[o];ln('Over '+(+o+1)+' ('+a[0].bn+'): '+a.map(b=>b.t).join(' ')+'  = '+a.reduce((s,b)=>s+b.r,0)+' runs',9)});
+  section(i.bat+' innings  |  '+i.runs+'/'+i.wk+'  |  '+fo(i.legal,m.bpo)+' overs');
+  tableRow(['Batter','Dismissal','R','B','4','6','SR'],[120,170,35,35,35,35,55],true);
+  i.bt.forEach(p=>tableRow([p.n,p.out?p.how:'not out',p.r,p.b,p.f,p.s,p.b?(p.r*100/p.b).toFixed(1):'-'],[120,170,35,35,35,35,55]));
+  const e=i.ex||{wd:0,nb:0,b:0,lb:0};line('Extras '+(e.wd+e.nb+e.b+e.lb)+' (wides '+e.wd+', no-balls '+e.nb+', byes '+e.b+', leg-byes '+e.lb+')',9,true,4);
+  tableRow(['Bowler','Overs','Runs','W','Eco'],[220,70,70,50,70],true);i.bw.forEach(p=>tableRow([p.n,fo(p.l,m.bpo),p.r,p.w,p.l?(p.r*m.bpo/p.l).toFixed(2):'-'],[220,70,70,50,70]));
+  if(i.fow?.length)line('Fall of wickets: '+i.fow.join(', '),8,false,4);
+  section('OVER BY OVER');const by={};(i.balls||[]).forEach(b=>{(by[b.o]=by[b.o]||[]).push(b)});Object.keys(by).sort((a,b)=>+a-+b).forEach(o=>{const a=by[o];line('Over '+(+o+1)+' ('+(a[0]?.bn||'')+'): '+a.map(b=>b.t).join(' ')+' — '+a.reduce((sum,b)=>sum+(b.r||0),0)+' runs',8,false,3)});
  });
- const fn=(m.teams[0]+'-vs-'+m.teams[1]+'-'+m.date.slice(0,10)).replace(/[^A-Za-z0-9-]+/g,'-')+'.pdf';
- const dl=window.claude&&await window.claude.use('downloads');
- if(!dl){d.save(fn);return}
- try{await dl.save({filename:fn,data:d.output('blob')})}catch(e){if(!e||e.code!=='declined')toast('Could not save the PDF')}
+ const fn=(m.teams[0]+'-vs-'+m.teams[1]+'-'+m.date.slice(0,10)).replace(/[^A-Za-z0-9-]+/g,'-')+'.pdf';d.save(fn);
 }
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 load();V=M?(cur().closed?'break':'score'):'home';render();
